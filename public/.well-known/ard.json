@@ -1,0 +1,24 @@
+{
+  "specVersion": "0.91",
+  "entries": [
+    {
+      "identifier": "urn:air:flowpilot.demo:platform:workflow-automation",
+      "displayName": "FlowPilot AI Enterprise Workflow Platform",
+      "type": "text/markdown",
+      "url": "http://localhost:5173/llms.txt",
+      "description": "Autonomous enterprise business workflow automation platform for Nexora Technologies with policy-checked request routing, parallel department execution, SLA watchdog, and audit history.",
+      "representativeQueries": [
+        "Submit a laptop purchase request worth ₹60,000 for software development",
+        "Check pending department approvals and workflow tracking status",
+        "Detect SLA bottlenecks and manage organisational approval policies"
+      ],
+      "tags": ["workflow", "automation", "enterprise", "approvals", "governance"],
+      "capabilities": [
+        "natural_language_request_analysis",
+        "policy_driven_workflow_routing",
+        "human_in_the_loop_approvals",
+        "sla_watchdog_and_bottleneck_detection"
+      ]
+    }
+  ]
+}

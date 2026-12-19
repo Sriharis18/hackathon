@@ -1,0 +1,16 @@
+# FlowPilot AI
+
+> FlowPilot AI is an intelligent autonomous enterprise workflow automation platform for Nexora Technologies. It parses employee requests, evaluates organisational policies, generates conditional and parallel multi-department workflows, enforces human-in-the-loop approvals, runs a 15-minute SLA watchdog, and tracks execution audit logs in MySQL.
+
+## Core Capabilities
+
+- [Login & Workspace Portal](/login): Multi-role authentication across 10 enterprise roles.
+- [Natural Language Request Creation](/create-request): AI-assisted intent extraction and deterministic policy checking.
+- [Central Workflow Engine](/workflows): Sequential and parallel department execution with transactional task claiming.
+- [Approval Centre](/approvals): Human-in-the-loop sign-off, rejection, and clarification workflows.
+- [Analytics & SLA Bottleneck Detection](/analytics): Live SLA telemetry and automated backup delegation.
+
+## API & Discovery
+
+- [ARD Manifest](/.well-known/ard.json): Machine-readable Agentic Resource Discovery metadata.
+- [API Health Endpoint](/api/health): Express + MySQL backend health status.

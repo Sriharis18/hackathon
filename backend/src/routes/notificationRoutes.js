@@ -1,0 +1,13 @@
+const express = require('express');
+const notificationController = require('../controllers/notificationController');
+const authenticate = require('../middleware/authenticate');
+
+const router = express.Router();
+
+router.use(authenticate);
+router.get('/', notificationController.listNotifications);
+router.get('/unread-count', notificationController.unreadCount);
+router.put('/read-all', notificationController.markAllAsRead);
+router.put('/:id/read', notificationController.markAsRead);
+
+module.exports = router;

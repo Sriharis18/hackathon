@@ -1,0 +1,176 @@
+{
+  "info": {
+    "name": "FlowPilot AI Enterprise Workflow API",
+    "_postman_id": "flowpilot-ai-nexora-collection-v1",
+    "description": "Complete REST API collection for FlowPilot AI (Authentication, Requests, Workflows, Tasks, Approvals, Policies, AI Analysis, Tracking, Notifications, Analytics, Audit Logs).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth",
+      "item": [
+        {
+          "name": "Login (Rahul Sharma / Employee)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"rahul.sharma@nexora.tech\",\n  \"password\": \"Demo@123\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Get Current User (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. AI & Requests",
+      "item": [
+        {
+          "name": "Analyse Natural Language Request",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"I need a laptop for software development work. The estimated budget is ₹60,000.\"\n}"
+            },
+            "url": "{{baseUrl}}/ai/analyse-request"
+          }
+        },
+        {
+          "name": "Submit Request (Creates Workflow + Tasks)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Software Development Laptop Request (₹60,000)\",\n  \"category\": \"Purchase Request\",\n  \"description\": \"I need a laptop for software development work. The estimated budget is ₹60,000.\",\n  \"amount\": 60000,\n  \"quantity\": 1,\n  \"vendor\": \"Apple Business Direct\",\n  \"businessJustification\": \"Required for local container builds and software engineering sprints.\",\n  \"priority\": \"High\"\n}"
+            },
+            "url": "{{baseUrl}}/requests"
+          }
+        },
+        {
+          "name": "Get My Requests",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/requests/my-requests"
+          }
+        },
+        {
+          "name": "Track Request Live",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/tracking/FLW-2026-0001"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Approvals & Tasks",
+      "item": [
+        {
+          "name": "Get Pending Approvals",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/approvals/pending"
+          }
+        },
+        {
+          "name": "Approve Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"comment\": \"Approved for software development sprint.\"\n}" },
+            "url": "{{baseUrl}}/approvals/1/approve"
+          }
+        },
+        {
+          "name": "Reject Task",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Exceeds department budget allocation.\"\n}" },
+            "url": "{{baseUrl}}/approvals/1/reject"
+          }
+        },
+        {
+          "name": "Complete Department Task",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"comment\": \"Verified and completed.\"\n}" },
+            "url": "{{baseUrl}}/tasks/2/complete"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Governance, Analytics & Audit",
+      "item": [
+        {
+          "name": "List Policies & Vendors",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/policies"
+          }
+        },
+        {
+          "name": "Get Bottlenecks",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/analytics/bottlenecks"
+          }
+        },
+        {
+          "name": "Get Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/audit/logs"
+          }
+        }
+      ]
+    }
+  ]
+}
