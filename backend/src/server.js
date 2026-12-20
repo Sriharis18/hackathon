@@ -18,7 +18,12 @@ async function startServer() {
   const server = http.createServer(app);
   const io = new Server(server, {
     cors: {
-      origin: (origin, callback) => callback(null, !origin || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) || origin === env.clientOrigin),
+      origin: (origin, callback) => {
+        if (env.isOriginAllowed(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error('Not allowed by CORS'));
+      },
       credentials: true,
     },
   });

@@ -165,3 +165,35 @@ Import `backend/postman_collection.json` into Postman to test every route.
 - **`ER_ACCESS_DENIED_ERROR` during `npm run seed`:** Verify `DB_USER` and `DB_PASSWORD` in `backend/.env` match your local MySQL Server credentials.
 - **CORS / Network errors in browser:** Ensure backend is running on port `5000` and `CLIENT_ORIGIN` in `backend/.env` matches your Vite URL (`http://localhost:5173`).
 - **401 Unauthorized after server restart or seed:** Sign out and sign back in to obtain a fresh JWT for the newly seeded user IDs.
+
+---
+
+## 9. Cloud Deployment (Render Backend + Vercel Frontend)
+
+### Step 1: Provision Managed MySQL
+Create a MySQL 8.0+ database (for example on Aiven, TiDB Cloud, or Railway) and note `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`.
+
+### Step 2: Deploy Backend to Render
+Use [render.yaml](render.yaml) (Render Blueprint) or create a Web Service manually:
+- **Root Directory:** `backend`
+- **Build Command:** `npm install`
+- **Start Command:** `npm start`
+- **Health Check Path:** `/api/health`
+- **Environment Variables:**
+  - `NODE_ENV=production`
+  - `CLIENT_ORIGIN=https://<your-vercel-domain>.vercel.app` (comma-separated origins supported; optionally set `ALLOW_VERCEL_PREVIEWS=true`)
+  - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
+  - `DB_SSL=true` and `DB_SSL_REJECT_UNAUTHORIZED=false` (if your MySQL host uses self-signed TLS; or set `DB_SSL_CA` with the provider CA certificate)
+  - `JWT_SECRET` (strong random secret), `JWT_EXPIRES_IN=12h`
+  - `AI_PROVIDER=mock` (or configure an external provider key)
+
+Once deployed, run `npm run seed` once against the cloud database (from Render Shell or locally with cloud `DB_*` env vars) to create tables and load the Meridian dataset.
+
+### Step 3: Deploy Frontend to Vercel
+Import the repository in Vercel with Root Directory `.` (configured with [vercel.json](vercel.json) SPA rewrites):
+- **Framework Preset:** Vite
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Environment Variables:**
+  - `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`
+  - `VITE_SOCKET_URL=https://<your-render-service>.onrender.com`

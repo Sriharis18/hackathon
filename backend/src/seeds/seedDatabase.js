@@ -3,6 +3,7 @@ const path = require('path');
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcrypt');
 const env = require('../config/environment');
+const { getSslConfig } = require('../config/database');
 
 const KIT_DIR = path.resolve(__dirname, '../../../ps2_mock_company_kit/ps2_mock_company');
 
@@ -21,6 +22,7 @@ function parseCsvLines(filePath) {
 }
 
 async function seed() {
+  const sslConfig = getSslConfig();
   const connection = await mysql.createConnection({
     host: env.db.host,
     port: env.db.port,
@@ -28,13 +30,28 @@ async function seed() {
     password: env.db.password,
     multipleStatements: true,
     allowPublicKeyRetrieval: true,
+    ...(sslConfig ? { ssl: sslConfig } : {}),
   });
 
   try {
     console.log('[Seed] Running schema.sql...');
-    const schemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-    await connection.query(schemaSql);
+    try {
+      await connection.query(
+        `CREATE DATABASE IF NOT EXISTS \`${env.db.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+    } catch (err) {
+      if (!['ER_DBACCESS_DENIED_ERROR', 'ER_ACCESS_DENIED_ERROR'].includes(err.code)) {
+        throw err;
+      }
+      console.log(`[Seed] Skipping CREATE DATABASE (using existing database "${env.db.database}")...`);
+    }
     await connection.query(`USE \`${env.db.database}\``);
+
+    const rawSchemaSql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    const schemaSql = rawSchemaSql
+      .replace(/^\s*CREATE\s+DATABASE\s+IF\s+NOT\s+EXISTS\s+`?flowpilot_ai`?[^;]*;\s*/im, '')
+      .replace(/^\s*USE\s+`?flowpilot_ai`?\s*;\s*/im, '');
+    await connection.query(schemaSql);
 
     // 1. Roles
     const roles = [

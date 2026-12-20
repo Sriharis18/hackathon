@@ -4,6 +4,9 @@
   "description": "FlowPilot AI Autonomous Business Workflow Platform - Node.js, Express, MySQL Backend",
   "main": "src/server.js",
   "type": "commonjs",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",

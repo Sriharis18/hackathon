@@ -1,7 +1,23 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
-export const SOCKET_BASE_URL = import.meta.env.VITE_SOCKET_URL || window.location.origin;
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+export const API_BASE_URL = rawApiBase;
+
+function deriveSocketUrl() {
+  if (import.meta.env.VITE_SOCKET_URL) {
+    return import.meta.env.VITE_SOCKET_URL.replace(/\/+$/, '');
+  }
+  if (/^https?:\/\//i.test(rawApiBase)) {
+    try {
+      return new URL(rawApiBase).origin;
+    } catch {
+      // Fallback to same origin if VITE_API_BASE_URL is malformed
+    }
+  }
+  return window.location.origin;
+}
+
+export const SOCKET_BASE_URL = deriveSocketUrl();
 
 const TOKEN_STORAGE_KEY = 'flowpilot_jwt_session';
 

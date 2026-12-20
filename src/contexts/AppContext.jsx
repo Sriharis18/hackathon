@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
-import api, { getAuthToken, setAuthToken, SOCKET_BASE_URL } from '../services/api';
+import api, { API_BASE_URL, getAuthToken, setAuthToken, SOCKET_BASE_URL } from '../services/api';
 import { ROLES, ADMIN_ROLES, UI_PREFS_KEY, APPROVED_VENDORS } from '../data/constants';
 
 const AppContext = createContext(null);
@@ -394,7 +394,7 @@ export function AppProvider({ children }) {
       return { success: true, user };
     } catch (err) {
       const msg = err?.response?.data?.message || (err?.request
-        ? 'Backend server is not reachable on port 5000. Start it with: cd backend; npm run dev'
+        ? `Backend server is not reachable (${API_BASE_URL}). If hosted on Render free tier, wait ~30s for wake-up and retry.`
         : 'Unable to sign in. Check credentials.');
       return { success: false, error: msg };
     }

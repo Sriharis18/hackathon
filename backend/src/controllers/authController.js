@@ -2,15 +2,22 @@ const authService = require('../services/authService');
 const env = require('../config/environment');
 const { success } = require('../utils/responseHandler');
 
+function getCookieOptions() {
+  const isProd = env.nodeEnv === 'production';
+  return {
+    httpOnly: true,
+    sameSite: isProd ? 'none' : 'lax',
+    secure: isProd,
+  };
+}
+
 async function login(req, res, next) {
   try {
     const { email, password } = req.body;
     const result = await authService.login(email, password);
 
     res.cookie('flowpilot_token', result.token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: env.nodeEnv === 'production',
+      ...getCookieOptions(),
       maxAge: 12 * 60 * 60 * 1000,
     });
 
@@ -23,7 +30,7 @@ async function login(req, res, next) {
 async function logout(req, res, next) {
   try {
     await authService.logout(req.tokenMeta);
-    res.clearCookie('flowpilot_token');
+    res.clearCookie('flowpilot_token', getCookieOptions());
     return success(res, { loggedOut: true }, 'Signed out successfully');
   } catch (err) {
     return next(err);

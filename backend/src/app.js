@@ -23,19 +23,17 @@ const aiRoutes = require('./routes/aiRoutes');
 
 const app = express();
 
-const allowedOrigins = new Set([
-  env.clientOrigin,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5174',
-]);
+app.set('trust proxy', 1);
 
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) {
+      if (env.isOriginAllowed(origin)) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));
@@ -46,6 +44,10 @@ app.use(
 app.use(express.json({ limit: '2mb' }));
 app.use(cookieParser());
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
+
+app.get('/', (_req, res) => {
+  res.json({ success: true, service: 'FlowPilot AI Backend', status: 'healthy', health: '/api/health' });
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ success: true, service: 'FlowPilot AI Backend', status: 'healthy' });

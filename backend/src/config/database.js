@@ -1,6 +1,19 @@
 const mysql = require('mysql2/promise');
 const env = require('./environment');
 
+function getSslConfig() {
+  if (!env.db.ssl) return undefined;
+  const ssl = {
+    rejectUnauthorized: env.db.sslRejectUnauthorized,
+  };
+  if (env.db.sslCa) {
+    ssl.ca = env.db.sslCa;
+  }
+  return ssl;
+}
+
+const sslConfig = getSslConfig();
+
 const pool = mysql.createPool({
   host: env.db.host,
   port: env.db.port,
@@ -13,6 +26,7 @@ const pool = mysql.createPool({
   decimalNumbers: true,
   timezone: 'Z',
   allowPublicKeyRetrieval: true,
+  ...(sslConfig ? { ssl: sslConfig } : {}),
 });
 
 async function withTransaction(callback) {
@@ -33,4 +47,5 @@ async function withTransaction(callback) {
 module.exports = {
   pool,
   withTransaction,
+  getSslConfig,
 };
