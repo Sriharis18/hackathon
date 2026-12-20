@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "build": "node -e \"console.log('Backend ready')\"",
     "dev": "nodemon src/server.js",
     "seed": "node src/seeds/seedDatabase.js"
   },
