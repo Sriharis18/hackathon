@@ -1,9 +1,11 @@
 import { ROLES, ADMIN_ROLES, APPROVER_ROLES, DEPARTMENT_ROLES } from '../data/constants';
 
+const REQUEST_SUBMITTER_ROLES = Object.values(ROLES).filter((r) => r !== ROLES.SUPER_ADMIN);
+
 export const ROUTE_PERMISSIONS = {
   '/overview': Object.values(ROLES),
-  '/my-requests': Object.values(ROLES),
-  '/create-request': Object.values(ROLES),
+  '/my-requests': REQUEST_SUBMITTER_ROLES,
+  '/create-request': REQUEST_SUBMITTER_ROLES,
   '/workflows': [
     ROLES.SUPER_ADMIN,
     ROLES.COMPANY_ADMIN,

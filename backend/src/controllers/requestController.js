@@ -25,6 +25,9 @@ function canViewRequest(user, request, tasksForReq = []) {
 
 async function createRequest(req, res, next) {
   try {
+    if (req.user.role_name === 'super_admin') {
+      return next(new AppError('Super Admin accounts oversee workflows and cannot submit employee requests.', 403));
+    }
     const created = await requestService.createAndRouteRequest(req.body, req.user);
     return success(res, created, 'Request submitted and workflow generated', 201);
   } catch (err) {
