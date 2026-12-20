@@ -28,6 +28,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { useApp } from '../../contexts/AppContext';
+import { ROLES } from '../../data/constants';
 import StatCard from '../../components/common/StatCard';
 import { StatusBadge, PriorityBadge } from '../../components/common/StatusBadge';
 import { detectBottlenecks } from '../../services/workflowEngine';
@@ -168,7 +169,7 @@ export default function AdminDashboard() {
             onClick={() => navigate('/workflows')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#174D3B] hover:bg-[#113A2C] text-white text-xs font-semibold transition-colors"
           >
-            All Workflows
+            {currentUser?.role === ROLES.SUPER_ADMIN ? 'Overall Request Track' : 'All Workflows'}
             <ArrowUpRight className="w-4 h-4" />
           </button>
         </div>

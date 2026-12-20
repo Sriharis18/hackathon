@@ -7,10 +7,11 @@ import WorkflowTimeline from '../components/common/WorkflowTimeline';
 import EmptyState from '../components/common/EmptyState';
 import { computeRequestProgress } from '../services/workflowEngine';
 import { formatCurrency, formatDate } from '../utilities/formatters';
-import { REQUEST_CATEGORIES } from '../data/constants';
+import { REQUEST_CATEGORIES, ROLES } from '../data/constants';
 
 export default function WorkflowsPage() {
-  const { requests, tasks } = useApp();
+  const { requests, tasks, currentUser } = useApp();
+  const isSuperAdmin = currentUser?.role === ROLES.SUPER_ADMIN;
   const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
@@ -18,9 +19,23 @@ export default function WorkflowsPage() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [expandedId, setExpandedId] = useState(requests[0]?.id || null);
 
+  const statusSummary = useMemo(() => ({
+    all: requests.length,
+    active: requests.filter((r) => !['Completed', 'Rejected'].includes(r.status)).length,
+    delayed: requests.filter((r) => ['Delayed', 'Escalated'].includes(r.status)).length,
+    completed: requests.filter((r) => r.status === 'Completed').length,
+    rejected: requests.filter((r) => r.status === 'Rejected').length,
+  }), [requests]);
+
   const filtered = useMemo(() => {
     return requests.filter((r) => {
-      if (statusFilter !== 'All' && r.status !== statusFilter) return false;
+      if (statusFilter === 'ACTIVE_ONLY') {
+        if (['Completed', 'Rejected'].includes(r.status)) return false;
+      } else if (statusFilter === 'DELAYED_ONLY') {
+        if (!['Delayed', 'Escalated'].includes(r.status)) return false;
+      } else if (statusFilter !== 'All' && r.status !== statusFilter) {
+        return false;
+      }
       if (categoryFilter !== 'All' && r.category !== categoryFilter) return false;
       const q = search.trim().toLowerCase();
       if (q) {
@@ -37,21 +52,24 @@ export default function WorkflowsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-[#E9E5D9] rounded-2xl p-5 shadow-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#22966B]">
-            Central Workflow Engine
-          </span>
-          <h2 className="text-xl font-bold text-[#252B27] font-display mt-0.5 flex items-center gap-2">
-            <GitBranch className="w-5 h-5 text-[#174D3B]" />
-            All Active & Historical Workflows ({filtered.length})
-          </h2>
-          <p className="text-xs text-[#777E78] mt-0.5">
-            Inspect conditional multi-department routing, task ownership, SLAs, and live step progression.
-          </p>
-        </div>
+      <div className="bg-white border border-[#E9E5D9] rounded-2xl p-5 shadow-card space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#22966B]">
+              {isSuperAdmin ? 'Enterprise Request Oversight' : 'Central Workflow Engine'}
+            </span>
+            <h2 className="text-xl font-bold text-[#252B27] font-display mt-0.5 flex items-center gap-2">
+              <GitBranch className="w-5 h-5 text-[#174D3B]" />
+              {isSuperAdmin ? `Overall Request Track (${filtered.length})` : `All Active & Historical Workflows (${filtered.length})`}
+            </h2>
+            <p className="text-xs text-[#777E78] mt-0.5">
+              {isSuperAdmin
+                ? 'Track every incoming company request across all departments, live approval stages, SLAs, and completion status.'
+                : 'Inspect conditional multi-department routing, task ownership, SLAs, and live step progression.'}
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[#777E78] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -78,6 +96,8 @@ export default function WorkflowsPage() {
             className="px-3 py-2 text-xs rounded-xl bg-[#F7F6F0] border border-[#E9E5D9]"
           >
             <option value="All">All Statuses</option>
+            <option value="ACTIVE_ONLY">In Flight (Active)</option>
+            <option value="DELAYED_ONLY">Delayed / Escalated</option>
             <option value="Pending Approval">Pending Approval</option>
             <option value="Waiting for Department">Waiting for Department</option>
             <option value="In Progress">In Progress</option>
@@ -86,6 +106,30 @@ export default function WorkflowsPage() {
             <option value="Completed">Completed</option>
             <option value="Rejected">Rejected</option>
           </select>
+        </div>
+        </div>
+
+        {/* Quick Status Tracking Pills */}
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#F0EFE7]">
+          {[
+            { key: 'All', label: `All Requests (${statusSummary.all})` },
+            { key: 'ACTIVE_ONLY', label: `In Flight (${statusSummary.active})` },
+            { key: 'DELAYED_ONLY', label: `Delayed / Escalated (${statusSummary.delayed})` },
+            { key: 'Completed', label: `Completed (${statusSummary.completed})` },
+            { key: 'Rejected', label: `Rejected (${statusSummary.rejected})` },
+          ].map((pill) => (
+            <button
+              key={pill.key}
+              onClick={() => setStatusFilter(pill.key)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                statusFilter === pill.key
+                  ? 'bg-[#174D3B] text-white border-[#174D3B]'
+                  : 'bg-[#F7F6F0] text-[#252B27] border-[#E9E5D9] hover:bg-[#E9F4ED]'
+              }`}
+            >
+              {pill.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -167,7 +211,7 @@ export default function WorkflowsPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F0EFE7] hover:bg-[#174D3B] hover:text-white text-xs font-semibold transition-colors"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      Full Page
+                      Track Request
                     </button>
 
                     <button

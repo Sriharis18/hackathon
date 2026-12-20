@@ -89,10 +89,16 @@ export default function AppLayout() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
-  const allowedNavItems = useMemo(
-    () => NAV_ITEMS.filter((item) => hasRouteAccess(currentUser?.role, item.path)),
-    [currentUser?.role]
-  );
+  const allowedNavItems = useMemo(() => {
+    const isSuperAdmin = currentUser?.role === ROLES.SUPER_ADMIN;
+    return NAV_ITEMS
+      .filter((item) => hasRouteAccess(currentUser?.role, item.path))
+      .map((item) => (
+        isSuperAdmin && item.path === '/workflows'
+          ? { ...item, label: 'Overall Request Track' }
+          : item
+      ));
+  }, [currentUser?.role]);
 
   // Badge counts for Approvals & Notifications
   const pendingApprovalCount = useMemo(() => {
@@ -133,7 +139,9 @@ export default function AppLayout() {
 
   const currentPageTitle = location.pathname.startsWith('/requests/')
     ? `Request Tracking • ${location.pathname.split('/')[2]}`
-    : ROUTE_TITLES[location.pathname] || 'FlowPilot AI';
+    : (currentUser?.role === ROLES.SUPER_ADMIN && location.pathname === '/workflows'
+      ? 'Overall Request Track'
+      : ROUTE_TITLES[location.pathname] || 'FlowPilot AI');
 
   const renderNavLinks = (onClickItem) => (
     <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
