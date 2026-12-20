@@ -154,6 +154,7 @@ async function buildWorkflowSteps(connection, requestData, requester) {
     quotesCount: requestData.quotes_count || 0,
     requesterDeptId: requester.department_id,
     description: requestData.request_description || '',
+    connection,
   });
 
   const amount = Number(policyEval.combined7DayAmount || requestData.requested_amount || 0);

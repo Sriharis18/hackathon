@@ -35,6 +35,7 @@ export default function CreateRequestPage() {
   const [rawPrompt, setRawPrompt] = useState('');
   const [selectedInboxId, setSelectedInboxId] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [aiResult, setAiResult] = useState(null);
 
   const [form, setForm] = useState({
@@ -102,31 +103,42 @@ export default function CreateRequestPage() {
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
+    if (submitting) return;
     if (!form.title.trim() || !form.description.trim() || !form.businessJustification.trim()) {
       toast.error('Please complete title, description, and business justification.');
       return;
     }
-    const created = await submitRequest({
-      ...form,
-      rawPrompt,
-      intent: aiResult?.intent,
-      entities: aiResult?.entities,
-    });
-    if (created) {
-      navigate(`/requests/${created.id}`);
+    setSubmitting(true);
+    try {
+      const created = await submitRequest({
+        ...form,
+        rawPrompt,
+        intent: aiResult?.intent,
+        entities: aiResult?.entities,
+      });
+      if (created) {
+        navigate(`/requests/${created.id}`);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleSubmitFromAI = async () => {
-    if (!aiResult) return;
-    const created = await submitRequest({
-      ...form,
-      rawPrompt,
-      intent: aiResult.intent,
-      entities: aiResult.entities,
-    });
-    if (created) {
-      navigate(`/requests/${created.id}`);
+    if (!aiResult || submitting) return;
+    setSubmitting(true);
+    try {
+      const created = await submitRequest({
+        ...form,
+        rawPrompt,
+        intent: aiResult.intent,
+        entities: aiResult.entities,
+      });
+      if (created) {
+        navigate(`/requests/${created.id}`);
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -456,10 +468,11 @@ export default function CreateRequestPage() {
                   <button
                     type="button"
                     onClick={handleSubmitFromAI}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#174D3B] hover:bg-[#113A2C] text-white text-xs font-semibold shadow-sm"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#174D3B] hover:bg-[#113A2C] text-white text-xs font-semibold shadow-sm disabled:opacity-60"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    Submit & Launch Workflow
+                    {submitting ? 'Submitting to Database...' : 'Submit & Launch Workflow'}
                   </button>
                   <button
                     type="button"
@@ -634,10 +647,11 @@ export default function CreateRequestPage() {
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#174D3B] hover:bg-[#113A2C] text-white text-xs font-semibold shadow-sm"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#174D3B] hover:bg-[#113A2C] text-white text-xs font-semibold shadow-sm disabled:opacity-60"
               >
                 <Send className="w-4 h-4" />
-                Submit Request & Generate Workflow
+                {submitting ? 'Submitting to Database...' : 'Submit Request & Generate Workflow'}
               </button>
             </div>
           </form>

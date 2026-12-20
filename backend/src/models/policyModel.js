@@ -1,8 +1,8 @@
 const { pool } = require('../config/database');
 
-async function findAll(onlyActive = false) {
+async function findAll(onlyActive = false, connection = pool) {
   const where = onlyActive ? 'WHERE p.is_active = 1' : '';
-  const [rows] = await pool.query(
+  const [rows] = await connection.query(
     `SELECT p.*, d.department_name AS required_department_name, r.role_name AS required_role_name
      FROM policies p
      LEFT JOIN departments d ON p.required_department_id = d.id

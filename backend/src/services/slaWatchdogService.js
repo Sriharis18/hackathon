@@ -6,7 +6,10 @@ const auditService = require('./auditService');
 const notificationService = require('./notificationService');
 
 const WATCHDOG_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
+const PASSIVE_COOLDOWN_MS = 60 * 1000; // Avoid re-scanning on every page refresh
 let watchdogTimer = null;
+let lastWatchdogRunAt = 0;
+let lastWatchdogSummary = null;
 
 async function getSlaThresholds() {
   const [rows] = await pool.query(
@@ -30,7 +33,12 @@ async function getSlaThresholds() {
  * progression across 4h -> 12h -> 24h -> 48h via reminder_level + row locks.
  * Never auto-approves any task.
  */
-async function runSlaWatchdogCycle() {
+async function runSlaWatchdogCycle({ force = false } = {}) {
+  const nowMs = Date.now();
+  if (!force && lastWatchdogSummary && nowMs - lastWatchdogRunAt < PASSIVE_COOLDOWN_MS) {
+    return lastWatchdogSummary;
+  }
+
   const thresholds = await getSlaThresholds();
 
   const [candidates] = await pool.query(
@@ -261,7 +269,9 @@ async function runSlaWatchdogCycle() {
     notificationService.emitWorkflowUpdate({ watchdogCycle: true });
   }
 
-  return { thresholds, ...summary };
+  lastWatchdogRunAt = Date.now();
+  lastWatchdogSummary = { thresholds, ...summary };
+  return lastWatchdogSummary;
 }
 
 function startWatchdogScheduler() {

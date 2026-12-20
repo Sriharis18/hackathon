@@ -13,7 +13,7 @@ async function getBottlenecks(_req, res, next) {
 
 async function runWatchdogNow(_req, res, next) {
   try {
-    const result = await slaWatchdogService.runSlaWatchdogCycle();
+    const result = await slaWatchdogService.runSlaWatchdogCycle({ force: true });
     return success(res, result, 'SLA Watchdog scan executed');
   } catch (err) {
     return next(err);

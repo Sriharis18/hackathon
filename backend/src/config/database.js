@@ -13,6 +13,7 @@ function getSslConfig() {
 }
 
 const sslConfig = getSslConfig();
+const isFiless = env.db.host.includes('filess.io');
 
 const pool = mysql.createPool({
   host: env.db.host,
@@ -21,13 +22,47 @@ const pool = mysql.createPool({
   password: env.db.password,
   database: env.db.database,
   waitForConnections: true,
-  connectionLimit: 15,
+  connectionLimit: env.db.connectionLimit,
+  maxIdle: isFiless ? Math.min(1, env.db.connectionLimit) : env.db.connectionLimit,
+  idleTimeout: isFiless ? 10000 : 30000,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
+  connectTimeout: 20000,
   queueLimit: 0,
   decimalNumbers: true,
   timezone: 'Z',
   allowPublicKeyRetrieval: true,
   ...(sslConfig ? { ssl: sslConfig } : {}),
 });
+
+const TRANSIENT_CODES = new Set([
+  'ER_USER_LIMIT_REACHED',
+  'ER_CON_COUNT_ERROR',
+  'PROTOCOL_CONNECTION_LOST',
+  'ECONNRESET',
+  'ETIMEDOUT',
+]);
+
+async function withDbRetry(fn, retries = 3) {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch (err) {
+      attempt += 1;
+      if (!TRANSIENT_CODES.has(err?.code) || attempt > retries) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 350 * attempt));
+    }
+  }
+}
+
+const rawQuery = pool.query.bind(pool);
+pool.query = (...args) => withDbRetry(() => rawQuery(...args));
+
+const rawGetConnection = pool.getConnection.bind(pool);
+pool.getConnection = () => withDbRetry(() => rawGetConnection());
 
 async function withTransaction(callback) {
   const connection = await pool.getConnection();

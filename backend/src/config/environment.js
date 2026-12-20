@@ -67,6 +67,11 @@ const sslEnabled =
   process.env.DB_SSL === '1' ||
   Boolean(urlDb?.ssl);
 
+const dbHost = process.env.DB_HOST || urlDb?.host || '127.0.0.1';
+const defaultConnLimit = dbHost.includes('filess.io')
+  ? 2
+  : (process.env.NODE_ENV === 'production' ? 4 : 10);
+
 module.exports = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
@@ -74,11 +79,12 @@ module.exports = {
   clientOrigins,
   isOriginAllowed,
   db: {
-    host: process.env.DB_HOST || urlDb?.host || '127.0.0.1',
+    host: dbHost,
     port: Number(process.env.DB_PORT) || urlDb?.port || 3306,
     user: process.env.DB_USER || urlDb?.user || 'root',
     password: process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : (urlDb?.password || ''),
     database: process.env.DB_NAME || urlDb?.database || 'flowpilot_ai',
+    connectionLimit: Math.max(1, Number(process.env.DB_CONNECTION_LIMIT) || defaultConnLimit),
     ssl: sslEnabled,
     sslRejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
     sslCa: process.env.DB_SSL_CA ? process.env.DB_SSL_CA.replace(/\\n/g, '\n') : '',

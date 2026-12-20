@@ -8,9 +8,10 @@ async function evaluatePolicies({
   quotesCount = 0,
   requesterDeptId = null,
   description = '',
+  connection = pool,
 } = {}) {
-  const policies = await policyModel.findAll(true);
-  const [vendors] = await pool.query('SELECT * FROM vendors ORDER BY id ASC');
+  const policies = await policyModel.findAll(true, connection);
+  const [vendors] = await connection.query('SELECT * FROM vendors ORDER BY id ASC');
   const approvedVendorNames = vendors
     .filter((v) => v.approval_status === 'approved')
     .map((v) => v.vendor_name);
@@ -32,7 +33,7 @@ async function evaluatePolicies({
   // Lookup requesting department remaining Q4 budget
   let deptBudget = null;
   if (requesterDeptId) {
-    const [dRows] = await pool.query('SELECT * FROM departments WHERE id = ? LIMIT 1', [requesterDeptId]);
+    const [dRows] = await connection.query('SELECT * FROM departments WHERE id = ? LIMIT 1', [requesterDeptId]);
     deptBudget = dRows[0] || null;
   }
 
@@ -40,7 +41,7 @@ async function evaluatePolicies({
   let prior7DaySpend = 0;
   let prior7DayCount = 0;
   if (requesterDeptId && vendorName) {
-    const [splitRows] = await pool.query(
+    const [splitRows] = await connection.query(
       `SELECT COUNT(*) AS cnt, COALESCE(SUM(r.requested_amount), 0) AS total_amt
        FROM requests r
        JOIN users u ON r.requester_id = u.id

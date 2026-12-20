@@ -254,6 +254,9 @@ export function AppProvider({ children }) {
   const [settings, setSettings] = useState(uiPrefs.settings || DEFAULT_SETTINGS);
 
   const socketRef = useRef(null);
+  const refreshPromiseRef = useRef(null);
+  const refreshQueuedRef = useRef(false);
+  const lastUserRef = useRef(null);
 
   // Persist only non-sensitive UI preferences (drafts, theme/notif toggles)
   useEffect(() => {
@@ -266,60 +269,101 @@ export function AppProvider({ children }) {
 
   const refreshAllData = useCallback(async (activeUser) => {
     if (!activeUser) return;
-    setLoading(true);
-    try {
-      const [
-        usersRes,
-        rolesRes,
-        deptsRes,
-        policiesRes,
-        reqsRes,
-        workflowsRes,
-        notifsRes,
-        auditRes,
-        bottleneckRes,
-        deptPerfRes,
-        statsRes,
-        histBottleneckRes,
-        inboxKitRes,
-      ] = await Promise.all([
-        api.get('/users').catch(() => ({ data: { data: [] } })),
-        api.get('/users/roles').catch(() => ({ data: { data: [] } })),
-        api.get('/departments').catch(() => ({ data: { data: [] } })),
-        api.get('/policies').catch(() => ({ data: { data: { policies: [], vendors: [] } } })),
-        api.get(activeUser.role === ROLES.EMPLOYEE ? '/requests/my-requests' : '/requests').catch(() => ({ data: { data: [] } })),
-        api.get('/workflows').catch(() => ({ data: { data: { workflows: [], tasks: [] } } })),
-        api.get('/notifications').catch(() => ({ data: { data: [] } })),
-        api.get('/audit/logs').catch(() => ({ data: { data: [] } })),
-        api.get('/analytics/bottlenecks').catch(() => ({ data: { data: [] } })),
-        api.get('/analytics/department-performance').catch(() => ({ data: { data: [] } })),
-        api.get('/analytics/request-statistics').catch(() => ({ data: { data: null } })),
-        api.get('/analytics/historical-bottlenecks').catch(() => ({ data: { data: null } })),
-        api.get('/requests/inbox-kit').catch(() => ({ data: { data: [] } })),
-      ]);
-
-      const rawVendors = policiesRes.data?.data?.vendors || [];
-      const approvedNames = rawVendors.filter((v) => v.approval_status === 'approved').map((v) => v.vendor_name);
-
-      setUsers((usersRes.data?.data || []).map(normalizeUser));
-      setRolesList(rolesRes.data?.data || []);
-      setDepartments((deptsRes.data?.data || []).map(normalizeDepartment));
-      setVendors(rawVendors);
-      setPolicies((policiesRes.data?.data?.policies || []).map((p) => normalizePolicy(p, approvedNames.length ? approvedNames : APPROVED_VENDORS)));
-      setRequests((reqsRes.data?.data || []).map(normalizeRequest));
-      setTasks((workflowsRes.data?.data?.tasks || []).map(normalizeTask));
-      setNotifications((notifsRes.data?.data || []).map(normalizeNotification));
-      setAuditLogs((auditRes.data?.data || []).map(normalizeAuditLog));
-      setInboxKit(inboxKitRes.data?.data || []);
-      setAnalyticsData({
-        bottlenecks: bottleneckRes.data?.data || [],
-        deptPerf: deptPerfRes.data?.data || [],
-        stats: statsRes.data?.data || null,
-        historicalBottlenecks: histBottleneckRes.data?.data || null,
-      });
-    } finally {
-      setLoading(false);
+    lastUserRef.current = activeUser;
+    if (refreshPromiseRef.current) {
+      refreshQueuedRef.current = true;
+      return refreshPromiseRef.current;
     }
+
+    const runRefresh = (async () => {
+      setLoading(true);
+      try {
+        const reqEndpoint = activeUser.role === ROLES.EMPLOYEE ? '/requests/my-requests' : '/requests';
+
+        // Batch 1: Core workspace data (keeps DB connection concurrency low for free cloud MySQL tiers)
+        const coreResults = await Promise.allSettled([
+          api.get('/users'),
+          api.get('/users/roles'),
+          api.get('/departments'),
+          api.get('/policies'),
+          api.get(reqEndpoint),
+          api.get('/workflows'),
+        ]);
+
+        const [usersRes, rolesRes, deptsRes, policiesRes, reqsRes, workflowsRes] = coreResults;
+
+        const coreFailed = coreResults.filter((r) => r.status === 'rejected');
+        if (coreFailed.length === coreResults.length) {
+          const firstErr = coreFailed[0]?.reason;
+          toast.error(firstErr?.response?.data?.message || 'Unable to load workspace data from server.');
+        }
+
+        if (usersRes.status === 'fulfilled') {
+          setUsers((usersRes.value.data?.data || []).map(normalizeUser));
+        }
+        if (rolesRes.status === 'fulfilled') {
+          setRolesList(rolesRes.value.data?.data || []);
+        }
+        if (deptsRes.status === 'fulfilled') {
+          setDepartments((deptsRes.value.data?.data || []).map(normalizeDepartment));
+        }
+        if (policiesRes.status === 'fulfilled') {
+          const rawVendors = policiesRes.value.data?.data?.vendors || [];
+          const approvedNames = rawVendors.filter((v) => v.approval_status === 'approved').map((v) => v.vendor_name);
+          setVendors(rawVendors);
+          setPolicies((policiesRes.value.data?.data?.policies || []).map((p) => normalizePolicy(p, approvedNames.length ? approvedNames : APPROVED_VENDORS)));
+        }
+        if (reqsRes.status === 'fulfilled') {
+          setRequests((reqsRes.value.data?.data || []).map(normalizeRequest));
+        } else {
+          const reqErr = reqsRes.reason;
+          if (coreFailed.length < coreResults.length) {
+            toast.error(reqErr?.response?.data?.message || 'Failed to load requests from database.');
+          }
+        }
+        if (workflowsRes.status === 'fulfilled') {
+          setTasks((workflowsRes.value.data?.data?.tasks || []).map(normalizeTask));
+        }
+
+        // Batch 2: Notifications, audit logs & analytics telemetry
+        const [notifsRes, auditRes, bottleneckRes, deptPerfRes, statsRes, histBottleneckRes, inboxKitRes] =
+          await Promise.allSettled([
+            api.get('/notifications'),
+            api.get('/audit/logs'),
+            api.get('/analytics/bottlenecks'),
+            api.get('/analytics/department-performance'),
+            api.get('/analytics/request-statistics'),
+            api.get('/analytics/historical-bottlenecks'),
+            api.get('/requests/inbox-kit'),
+          ]);
+
+        if (notifsRes.status === 'fulfilled') {
+          setNotifications((notifsRes.value.data?.data || []).map(normalizeNotification));
+        }
+        if (auditRes.status === 'fulfilled') {
+          setAuditLogs((auditRes.value.data?.data || []).map(normalizeAuditLog));
+        }
+        if (inboxKitRes.status === 'fulfilled') {
+          setInboxKit(inboxKitRes.value.data?.data || []);
+        }
+        setAnalyticsData((prev) => ({
+          bottlenecks: bottleneckRes.status === 'fulfilled' ? (bottleneckRes.value.data?.data || []) : prev.bottlenecks,
+          deptPerf: deptPerfRes.status === 'fulfilled' ? (deptPerfRes.value.data?.data || []) : prev.deptPerf,
+          stats: statsRes.status === 'fulfilled' ? (statsRes.value.data?.data || null) : prev.stats,
+          historicalBottlenecks: histBottleneckRes.status === 'fulfilled' ? (histBottleneckRes.value.data?.data || null) : prev.historicalBottlenecks,
+        }));
+      } finally {
+        setLoading(false);
+        refreshPromiseRef.current = null;
+        if (refreshQueuedRef.current && lastUserRef.current) {
+          refreshQueuedRef.current = false;
+          refreshAllData(lastUserRef.current);
+        }
+      }
+    })();
+
+    refreshPromiseRef.current = runRefresh;
+    return runRefresh;
   }, []);
 
   // Restore authenticated session on mount
@@ -357,6 +401,14 @@ export function AppProvider({ children }) {
 
     let active = true;
     let socket = null;
+    let socketRefreshTimer = null;
+
+    const scheduleSocketRefresh = () => {
+      if (socketRefreshTimer) clearTimeout(socketRefreshTimer);
+      socketRefreshTimer = setTimeout(() => {
+        refreshAllData(currentUser);
+      }, 350);
+    };
 
     import('socket.io-client').then(({ io }) => {
       if (!active) return;
@@ -364,19 +416,20 @@ export function AppProvider({ children }) {
       socketRef.current = socket;
 
       socket.on('workflow:updated', () => {
-        refreshAllData(currentUser);
+        scheduleSocketRefresh();
       });
 
       socket.on('notification:new', (payload) => {
         if (payload?.recipient_id === currentUser.id) {
           toast(payload.notification_title || 'New Workflow Notification');
         }
-        refreshAllData(currentUser);
+        scheduleSocketRefresh();
       });
     });
 
     return () => {
       active = false;
+      if (socketRefreshTimer) clearTimeout(socketRefreshTimer);
       if (socket) socket.disconnect();
       socketRef.current = null;
     };
@@ -435,6 +488,11 @@ export function AppProvider({ children }) {
         entities: formData.entities,
       });
       const created = normalizeRequest(res.data.data.request);
+      const createdTasks = (res.data.data.tasks || []).map(normalizeTask);
+      setRequests((prev) => [created, ...prev.filter((r) => r.id !== created.id)]);
+      if (createdTasks.length > 0) {
+        setTasks((prev) => [...createdTasks, ...prev.filter((t) => t.requestId !== created.id)]);
+      }
       if (formData.draftId) {
         setDrafts((prev) => prev.filter((d) => d.id !== formData.draftId));
       }

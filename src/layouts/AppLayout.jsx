@@ -67,6 +67,7 @@ const ROUTE_TITLES = {
 export default function AppLayout() {
   const {
     currentUser,
+    loading,
     logout,
     requests,
     tasks,
@@ -454,6 +455,12 @@ export default function AppLayout() {
 
         {/* Page Body */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+          {loading && (
+            <div className="mb-4 px-4 py-2 rounded-xl bg-[#E9F4ED] border border-[#A8C8B5] text-xs font-semibold text-[#174D3B] flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#22966B] animate-ping" />
+              Synchronizing latest workflows from database...
+            </div>
+          )}
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
